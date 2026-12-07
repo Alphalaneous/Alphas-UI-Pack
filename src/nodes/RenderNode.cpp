@@ -74,7 +74,6 @@ bool RenderNode::init(CCNode* node, bool constrain) {
 
     if (!node->getParent()) node->m_pParent = this;
 
-    schedule(schedule_selector(RenderNode::renderUpdate));
     render();
 
     return true;
@@ -232,12 +231,14 @@ void RenderNode::onEnter() {
     CCSprite::onEnter();
 
     m_impl->m_nodeToRender->onEnter();
+    schedule(schedule_selector(RenderNode::renderUpdate));
 }
 
 void RenderNode::onExit() {
     CCSprite::onExit();
 
     m_impl->m_nodeToRender->onExit();
+    unschedule(schedule_selector(RenderNode::renderUpdate));
 }
 
 cocos2d::CCArray* RenderNode::getChildren() {

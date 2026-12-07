@@ -1,5 +1,9 @@
+# 1.5.0-beta.4
+- Turns out it wasn't WeakRef causing the issue, it was a Cocos2d-x 2.2.3 bug! :tired:
+  - Move all scheduling to follow onEnter and onExit cycle
+
 # 1.5.0-beta.3
-- Don't use weak ref for storing node to render in MirrorNode
+- Don't use WeakRef for storing node to render in MirrorNode
 
 # 1.5.0-beta.2
 - Fix hover in the editor

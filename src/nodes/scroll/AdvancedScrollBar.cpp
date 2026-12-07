@@ -116,7 +116,6 @@ bool AdvancedScrollBar::init(AdvancedScrollLayer* scrollLayer, ScrollOrientation
         scrollLayer->setHorizontalScrollBar(this);
     }
 
-    scheduleUpdate();
     update(0);
 
     return true;
@@ -255,12 +254,14 @@ void AdvancedScrollBar::onEnter() {
     registerWithTouchDispatcher();
     CCDirector::get()->getMouseDispatcher()->addDelegate(this);
     update(0);
+    scheduleUpdate();
 }
 
 void AdvancedScrollBar::onExit() {
     CCNode::onExit();
     CCTouchDispatcher::get()->removeDelegate(this);
     CCDirector::get()->getMouseDispatcher()->removeDelegate(this);
+    unscheduleUpdate();
 }
 
 void AdvancedScrollBar::handleScroll(float y, bool smooth) {
