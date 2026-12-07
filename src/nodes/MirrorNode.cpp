@@ -11,7 +11,7 @@ using namespace geode::prelude;
 using namespace alpha::prelude;
 
 struct MirrorNode::Impl final {
-    WeakRef<CCNode> m_nodeToRender;
+    CCNode* m_nodeToRender;
     Ref<CCNode> m_owned;
     GLuint m_fbo = 0;
     GLuint m_rbo = 0;
@@ -66,7 +66,7 @@ void MirrorNode::setNode(CCNode* node, bool ownsNode) {
 
 void MirrorNode::setOwnsNode(bool ownsNode) {
     m_impl->m_ownsNode = ownsNode;
-    m_impl->m_owned = ownsNode ? m_impl->m_nodeToRender.lock() : nullptr;
+    m_impl->m_owned = ownsNode ? m_impl->m_nodeToRender : nullptr;
 }
 
 bool MirrorNode::ownsNode() {
@@ -92,8 +92,7 @@ const cocos2d::CCAffineTransform& MirrorNode::getNodeTransform() {
 }
 
 void MirrorNode::initFBO() {
-    auto node = m_impl->m_nodeToRender.lock();
-    if (!node) return;
+    if (!m_impl->m_nodeToRender) return;
 
     GLint viewport[4];
     glGetIntegerv(GL_VIEWPORT, viewport);
@@ -156,11 +155,10 @@ void MirrorNode::resetFBO() {
 }
 
 void MirrorNode::render() {
-    auto node = m_impl->m_nodeToRender.lock();
-    if (!node) return;
+    if (!m_impl->m_nodeToRender) return;
 
     if (!m_impl->m_fbo) initFBO();
-    auto bounds = node->boundingBox();
+    auto bounds = m_impl->m_nodeToRender->boundingBox();
     setTextureRect(getTextureRect(), m_bRectRotated, bounds.size);
 
     GLint oldFBO = 0;
@@ -200,19 +198,19 @@ void MirrorNode::render() {
         0.f
     );
 
-    if (m_impl->m_additionalTransformDirty || node->m_bAdditionalTransformDirty) {
-        m_impl->m_compoundTransform = CCAffineTransformConcat(node->m_sAdditionalTransform, m_impl->m_additionalTransform);
+    if (m_impl->m_additionalTransformDirty || m_impl->m_nodeToRender->m_bAdditionalTransformDirty) {
+        m_impl->m_compoundTransform = CCAffineTransformConcat(m_impl->m_nodeToRender->m_sAdditionalTransform, m_impl->m_additionalTransform);
     }
 
-    auto oldAdditionalTransform = node->m_sAdditionalTransform;
+    auto oldAdditionalTransform = m_impl->m_nodeToRender->m_sAdditionalTransform;
 
-    node->setVisible(true);
-    node->setAdditionalTransform(m_impl->m_compoundTransform);
+    m_impl->m_nodeToRender->setVisible(true);
+    m_impl->m_nodeToRender->setAdditionalTransform(m_impl->m_compoundTransform);
 
-    node->visit();
+    m_impl->m_nodeToRender->visit();
 
-    node->setVisible(showingOriginal());
-    node->setAdditionalTransform(oldAdditionalTransform);
+    m_impl->m_nodeToRender->setVisible(showingOriginal());
+    m_impl->m_nodeToRender->setAdditionalTransform(oldAdditionalTransform);
 
     kmGLPopMatrix();
     kmGLMatrixMode(KM_GL_PROJECTION);
@@ -231,7 +229,7 @@ void MirrorNode::update(float dt) {
 }
 
 CCNode* MirrorNode::getNode() {
-    return m_impl->m_nodeToRender.lock();
+    return m_impl->m_nodeToRender;
 }
 
 void MirrorNode::onEnter() {
@@ -370,10 +368,9 @@ cocos2d::CCSprite* MirrorNode::captureSprite() {
 }
 
 Image* MirrorNode::captureImage() {
-    auto node = m_impl->m_nodeToRender.lock();
-    if (!node) return nullptr;
+    if (!m_impl->m_nodeToRender) return nullptr;
 
-    auto bounds = node->boundingBox();
+    auto bounds = m_impl->m_nodeToRender->boundingBox();
     auto scale = CCDirector::get()->getContentScaleFactor();
 
     auto width = static_cast<GLint>(bounds.size.width * scale);

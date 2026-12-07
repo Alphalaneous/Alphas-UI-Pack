@@ -1,3 +1,6 @@
+# 1.5.0-beta.3
+- Don't use weak ref for storing node to render in MirrorNode
+
 # 1.5.0-beta.2
 - Fix hover in the editor
 
