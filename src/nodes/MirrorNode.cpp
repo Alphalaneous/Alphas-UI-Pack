@@ -21,6 +21,9 @@ struct MirrorNode::Impl final {
     bool m_showOriginal = true;
     bool m_ownsNode = false;
     bool m_additionalTransformDirty = false;
+    std::optional<float> m_frameRate = std::nullopt;
+    float m_time = 0.f;
+
     cocos2d::CCAffineTransform m_additionalTransform = CCAffineTransformMakeIdentity();
     cocos2d::CCAffineTransform m_compoundTransform = CCAffineTransformMakeIdentity();
 };
@@ -45,9 +48,22 @@ MirrorNode* MirrorNode::create(CCNode* node, bool ownsNode) {
     return nullptr;
 }
 
+MirrorNode* MirrorNode::create(cocos2d::CCNode* node, const cocos2d::CCSize& viewportSize, bool ownsNode) {
+    auto ret = new MirrorNode();
+    ret->m_impl->m_size = viewportSize;
+    if (ret->init(node, ownsNode)) {
+        ret->autorelease();
+        return ret;
+    }
+    delete ret;
+    return nullptr;
+}
+
 bool MirrorNode::init(CCNode* node, bool ownsNode) {
     if (!CCSprite::init()) return false;
-    m_impl->m_size = CCDirector::get()->getWinSize();
+    if (m_impl->m_size == CCSize{}) {
+        m_impl->m_size = CCDirector::get()->getWinSize();
+    }
 
     setNode(node, ownsNode);
 
@@ -78,6 +94,14 @@ void MirrorNode::setViewportSize(const cocos2d::CCSize& size) {
 
 const cocos2d::CCSize& MirrorNode::getViewportSize() {
     return m_impl->m_size;
+}
+
+void MirrorNode::setFrameRate(std::optional<float> rate) {
+    m_impl->m_frameRate = rate;
+}
+
+std::optional<float> MirrorNode::getFrameRate() {
+    return m_impl->m_frameRate;
 }
 
 void MirrorNode::setNodeTransform(const cocos2d::CCAffineTransform& additionalTransform) {
@@ -224,6 +248,18 @@ void MirrorNode::render() {
 }
 
 void MirrorNode::update(float dt) {
+    if (!nodeIsVisible(this)) return;
+
+    if (m_impl->m_frameRate) {
+        m_impl->m_time += dt;
+        auto frameDuration = 1.f / m_impl->m_frameRate.value();
+        if (m_impl->m_time >= frameDuration) {
+            m_impl->m_time = std::fmod(m_impl->m_time, frameDuration);
+            render();
+        }
+        return;
+    }
+
     render();
 }
 

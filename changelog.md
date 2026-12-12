@@ -1,3 +1,9 @@
+# 1.5.0-beta.5
+- Add `MirrorNode* MirrorNode::create(cocos2d::CCNode* node, const cocos2d::CCSize& viewportSize, bool ownsNode = false)`
+- Add `void MirrorNode::setFrameRate(std::optional<float> rate)`
+- Add `std::optional<float> MirrorNode::getFrameRate()`
+- MirrorNode now wont try rendering additional frames if it is not visible (the initial one is still rendered)
+
 # 1.5.0-beta.4
 - Turns out it wasn't WeakRef causing the issue, it was a Cocos2d-x 2.2.3 bug! :tired:
   - Move all scheduling to follow onEnter and onExit cycle

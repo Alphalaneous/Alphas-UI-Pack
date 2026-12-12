@@ -18,6 +18,7 @@ public:
 
     /// Create a MirrorNode with another node. Set ownsNode to true for this to store the node as a Ref.
     static MirrorNode* create(cocos2d::CCNode* node, bool ownsNode = false);
+    static MirrorNode* create(cocos2d::CCNode* node, const cocos2d::CCSize& viewportSize, bool ownsNode = false);
 
     /// Initializes the MirrorNode.
     bool init(cocos2d::CCNode* node, bool ownsNode);
@@ -65,6 +66,10 @@ public:
     /// Sets the viewport size, by default it is the window size.
     void setViewportSize(const cocos2d::CCSize& size);
     const cocos2d::CCSize& getViewportSize();
+
+    /// Sets the frame rate interval of how often it should render per second
+    void setFrameRate(std::optional<float> rate);
+    std::optional<float> getFrameRate();
 
     /// Capture the current frame as a texture.
     cocos2d::CCTexture2D* captureTexture();
