@@ -1,5 +1,6 @@
 #include "touch/TouchDispatcher.hpp"
 #include <Geode/Geode.hpp>
+#include <Geode/modify/CCNode.hpp>
 #include "API.hpp"
 #include "Utils.hpp"
 #include "touch/Hover.hpp"
@@ -8,16 +9,28 @@
 using namespace geode::prelude;
 using namespace alpha::prelude;
 
+class $modify(HoverCCNode, CCNode) {
+    const CCAffineTransform nodeToParentTransform() {
+        if (m_bTransformDirty) {
+            TouchDispatcher::get()->handleHover(this);
+        }
+        return CCNode::nodeToParentTransform();
+    }
+};
+
 struct TouchDispatcher::Impl final {
     std::unordered_map<geode::MouseInputData::Button, bool> m_inputStates;
     std::unordered_map<geode::MouseInputData::Button, Ref<Touch>> m_clicks;
 
     CCPoint m_lastPos;
+    CCPoint m_lastHoverPos;
 
 	CCTouchDispatcher* m_dispatcher;
 	Ref<Hover> m_hoverTouch;
 
     ListenerHandle m_touchListener;
+
+    std::unordered_set<geode::WeakRef<CCNode>> m_activeHovers;
 };
 
 TouchDispatcher::TouchDispatcher() : m_impl(std::make_unique<Impl>()) {
@@ -67,6 +80,8 @@ TouchDispatcher::TouchDispatcher() : m_impl(std::make_unique<Impl>()) {
     });
 
     schedule(schedule_selector(TouchDispatcher::checkTouch));
+    schedule(schedule_selector(TouchDispatcher::checkHover), 1.f/60.f);
+
     onEnter();
 }
 
@@ -77,24 +92,43 @@ TouchDispatcher* TouchDispatcher::get() {
     return &instance;
 }
 
-void TouchDispatcher::checkTouch(float dt) {
-    if (m_impl->m_dispatcher->m_bDispatchEvents) {
-        auto winSize = CCDirector::get()->getWinSize();
-        auto pos = getMousePos();
-        m_impl->m_hoverTouch->setTouchInfo(0, pos.x, winSize.height - pos.y);
-        hovers(m_impl->m_hoverTouch);
-    }
+void TouchDispatcher::addActiveHover(CCNode* node) {
+    m_impl->m_activeHovers.insert(node);
+}
 
+void TouchDispatcher::removeActiveHover(CCNode* node) {
+    m_impl->m_activeHovers.erase(node);
+}
+
+void TouchDispatcher::handleHover(CCNode* node) {
+    if (!m_impl->m_activeHovers.contains(node)) return;
+
+    hovers(m_impl->m_hoverTouch);
+}
+
+void TouchDispatcher::checkHover(float dt) {
     auto winSize = CCDirector::get()->getWinSize();
     auto pos = getMousePos();
-    
-    if (m_impl->m_lastPos != pos) {
-        for (const auto& [button, click] : m_impl->m_clicks) {
-            click->setTouchInfo(0, pos.x, winSize.height - pos.y);
-            clicks(click, TouchType::ClickMoved);
-        }
-    }
 
+    if (!m_impl->m_dispatcher->m_bDispatchEvents || m_impl->m_lastHoverPos == pos) return;
+
+    m_impl->m_hoverTouch->setTouchInfo(0, pos.x, winSize.height - pos.y);
+    hovers(m_impl->m_hoverTouch);
+
+    m_impl->m_lastHoverPos = pos;
+}
+
+void TouchDispatcher::checkTouch(float dt) {
+    auto winSize = CCDirector::get()->getWinSize();
+    auto pos = getMousePos();
+
+    if (!m_impl->m_dispatcher->m_bDispatchEvents || m_impl->m_lastPos == pos) return;
+
+    for (const auto& [button, click] : m_impl->m_clicks) {
+        click->setTouchInfo(0, pos.x, winSize.height - pos.y);
+        clicks(click, TouchType::ClickMoved);
+    }
+    
     m_impl->m_lastPos = pos;
 }
 
@@ -167,6 +201,29 @@ namespace {
             return false;
         }
 
+        bool hasScrollableBelow(CCNode* ancestor) const {
+            for (auto node : m_path) {
+                if (node == ancestor) break;
+                if (typeinfo_cast<ScrollableContentLayer*>(node)) return true;
+            }
+            return false;
+        }
+
+        bool stealsFrom(ParentPath const& descendant) const {
+            if (this->steals()) return true;
+
+            // since ScrollableContentLayer is kind of a special snowflake
+            // and touches are forwarded to it by the actual popup below it
+            // we need to account for that and allow it to steal touches
+            // this fixes scrolling in NewsPopup for example
+            
+            if (auto leaf = this->leaf()) {
+                return descendant.hasScrollableBelow(leaf);
+            }
+            
+            return false;
+        }
+
         bool hasValidRoot() {
             if (m_hasInvalidRoot) return false;
 
@@ -212,10 +269,10 @@ namespace {
                 auto otherParent = other.nth(divergeIndex);
 
                 if (!thisParent && otherParent) {
-                    return steals();
+                    return stealsFrom(other);
                 }
                 else if (!otherParent && thisParent) {
-                    return !other.steals();
+                    return !other.stealsFrom(*this);
                 }
                 else if (thisParent != otherParent) {
                     if (thisParent->getZOrder() == otherParent->getZOrder()) {
@@ -345,10 +402,12 @@ namespace {
                 if (isClaimed) {
                     claimedTouches->addObject(hover);
                 }
+                TouchDispatcher::get()->addActiveHover(node);
             }
             if (isClaimed && !entered) {
                 touchDelegate->hoverExited(hover);
                 claimedTouches->removeObject(hover);
+                TouchDispatcher::get()->removeActiveHover(node);
             }
 
             if (entered && isClaimed) {
@@ -408,6 +467,15 @@ void TouchDispatcher::cleanupHandlers() {
         m_impl->m_dispatcher->m_bToQuit = false;
         m_impl->m_dispatcher->m_pStandardHandlers->removeAllObjects();
         m_impl->m_dispatcher->m_pTargetedHandlers->removeAllObjects();
+    }
+
+
+    for (auto it = m_impl->m_activeHovers.begin(); it != m_impl->m_activeHovers.end(); ) {
+        if (!(*it).valid()) {
+            it = m_impl->m_activeHovers.erase(it);
+            continue;
+        }
+        ++it;
     }
 
     m_impl->m_dispatcher->m_bLocked = false;

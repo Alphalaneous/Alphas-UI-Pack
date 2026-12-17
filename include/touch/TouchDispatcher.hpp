@@ -23,10 +23,16 @@ public:
 
     static TouchDispatcher* get();
 
+    void addActiveHover(CCNode* node);
+    void removeActiveHover(CCNode* node);
+    void handleHover(CCNode* node);
+
 protected:
     void hovers(Hover* touch);
     void clicks(Touch* touch, TouchType type);
     void checkTouch(float dt);
+    void checkHover(float dt);
+
     void cleanupHandlers();
     
     struct Impl;
