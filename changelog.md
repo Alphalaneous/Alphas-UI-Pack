@@ -1,5 +1,8 @@
 # 1.5.0
 - Improve Performance
+  - Hover Moved is only fired if the mouse moves
+  - It is now only polled at 60hz
+  - Now will also fire if the node being hovered's transform is dirty to handle it not firing every frame
 
 # 1.5.0-beta.5
 - Add `MirrorNode* MirrorNode::create(cocos2d::CCNode* node, const cocos2d::CCSize& viewportSize, bool ownsNode = false)`

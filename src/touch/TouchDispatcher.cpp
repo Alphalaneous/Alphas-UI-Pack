@@ -1,6 +1,6 @@
 #include "touch/TouchDispatcher.hpp"
 #include <Geode/Geode.hpp>
-#include <Geode/modify/CCNode.hpp>
+#include <Geode/modify/ScrollableContentLayer.hpp>
 #include "API.hpp"
 #include "Utils.hpp"
 #include "touch/Hover.hpp"
@@ -9,12 +9,12 @@
 using namespace geode::prelude;
 using namespace alpha::prelude;
 
-class $modify(HoverCCNode, CCNode) {
-    const CCAffineTransform nodeToParentTransform() {
-        if (m_bTransformDirty) {
-            TouchDispatcher::get()->handleHover(this);
+class $modify(HoverScrollableContentLayer, ScrollableContentLayer) {
+    void update(float dt) {
+        if (m_content->m_bTransformDirty) {
+            TouchDispatcher::get()->setHoverDirty();
         }
-        return CCNode::nodeToParentTransform();
+        ScrollableContentLayer::update(dt);
     }
 };
 
@@ -24,6 +24,7 @@ struct TouchDispatcher::Impl final {
 
     CCPoint m_lastPos;
     CCPoint m_lastHoverPos;
+    bool m_hoverDirty = false;
 
 	CCTouchDispatcher* m_dispatcher;
 	Ref<Hover> m_hoverTouch;
@@ -100,17 +101,47 @@ void TouchDispatcher::removeActiveHover(CCNode* node) {
     m_impl->m_activeHovers.erase(node);
 }
 
-void TouchDispatcher::handleHover(CCNode* node) {
-    if (!m_impl->m_activeHovers.contains(node)) return;
+void TouchDispatcher::setHoverDirty() {
+    m_impl->m_hoverDirty = true;
+}
 
-    hovers(m_impl->m_hoverTouch);
+bool TouchDispatcher::hasDirtyNode() {
+    if (m_impl->m_hoverDirty) {
+        m_impl->m_hoverDirty = false;
+        return true;
+    }
+
+    for (auto handler : CCArrayExt<CCTargetedTouchHandler*>(m_impl->m_dispatcher->m_pTargetedHandlers)) {
+        auto node = typeinfo_cast<CCNode*>(handler->getDelegate());
+        if (!node) continue;
+
+        auto advScroll = typeinfo_cast<AdvancedScrollLayer*>(node);
+        if (advScroll) {
+            node = advScroll->getContentLayer()->getParent();
+        }
+
+        auto advScrollBar = typeinfo_cast<AdvancedScrollBar*>(node);
+        if (advScrollBar) {
+            node = advScrollBar->getHandle();
+        }
+
+        auto scrollLayerExt = typeinfo_cast<CCScrollLayerExt*>(node);
+        if (scrollLayerExt) {
+            node = scrollLayerExt->m_contentLayer;
+        }
+
+        if (node->m_bTransformDirty) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void TouchDispatcher::checkHover(float dt) {
     auto winSize = CCDirector::get()->getWinSize();
     auto pos = getMousePos();
 
-    if (!m_impl->m_dispatcher->m_bDispatchEvents || m_impl->m_lastHoverPos == pos) return;
+    if (!m_impl->m_dispatcher->m_bDispatchEvents || (m_impl->m_lastHoverPos == pos && !hasDirtyNode())) return;
 
     m_impl->m_hoverTouch->setTouchInfo(0, pos.x, winSize.height - pos.y);
     hovers(m_impl->m_hoverTouch);

@@ -25,7 +25,8 @@ public:
 
     void addActiveHover(CCNode* node);
     void removeActiveHover(CCNode* node);
-    void handleHover(CCNode* node);
+    void setHoverDirty();
+    bool hasDirtyNode();
 
 protected:
     void hovers(Hover* touch);
