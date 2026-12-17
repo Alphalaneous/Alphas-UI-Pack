@@ -1,3 +1,6 @@
+# 1.5.0
+- Improve Performance
+
 # 1.5.0-beta.5
 - Add `MirrorNode* MirrorNode::create(cocos2d::CCNode* node, const cocos2d::CCSize& viewportSize, bool ownsNode = false)`
 - Add `void MirrorNode::setFrameRate(std::optional<float> rate)`
