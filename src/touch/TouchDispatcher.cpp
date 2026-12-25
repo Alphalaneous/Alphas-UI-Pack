@@ -30,8 +30,6 @@ struct TouchDispatcher::Impl final {
 	Ref<Hover> m_hoverTouch;
 
     ListenerHandle m_touchListener;
-
-    std::unordered_set<geode::WeakRef<CCNode>> m_activeHovers;
 };
 
 TouchDispatcher::TouchDispatcher() : m_impl(std::make_unique<Impl>()) {
@@ -91,14 +89,6 @@ TouchDispatcher::~TouchDispatcher() = default;
 TouchDispatcher* TouchDispatcher::get() {
     static TouchDispatcher instance;
     return &instance;
-}
-
-void TouchDispatcher::addActiveHover(CCNode* node) {
-    m_impl->m_activeHovers.insert(node);
-}
-
-void TouchDispatcher::removeActiveHover(CCNode* node) {
-    m_impl->m_activeHovers.erase(node);
 }
 
 void TouchDispatcher::setHoverDirty() {
@@ -433,12 +423,10 @@ namespace {
                 if (isClaimed) {
                     claimedTouches->addObject(hover);
                 }
-                TouchDispatcher::get()->addActiveHover(node);
             }
             if (isClaimed && !entered) {
                 touchDelegate->hoverExited(hover);
                 claimedTouches->removeObject(hover);
-                TouchDispatcher::get()->removeActiveHover(node);
             }
 
             if (entered && isClaimed) {
@@ -498,15 +486,6 @@ void TouchDispatcher::cleanupHandlers() {
         m_impl->m_dispatcher->m_bToQuit = false;
         m_impl->m_dispatcher->m_pStandardHandlers->removeAllObjects();
         m_impl->m_dispatcher->m_pTargetedHandlers->removeAllObjects();
-    }
-
-
-    for (auto it = m_impl->m_activeHovers.begin(); it != m_impl->m_activeHovers.end(); ) {
-        if (!(*it).valid()) {
-            it = m_impl->m_activeHovers.erase(it);
-            continue;
-        }
-        ++it;
     }
 
     m_impl->m_dispatcher->m_bLocked = false;

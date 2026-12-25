@@ -1,3 +1,6 @@
+# 1.5.1
+- Fix a crash
+
 # 1.5.0
 - Improve Performance
   - Hover Moved is only fired if the mouse moves

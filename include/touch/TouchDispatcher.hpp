@@ -23,8 +23,6 @@ public:
 
     static TouchDispatcher* get();
 
-    void addActiveHover(CCNode* node);
-    void removeActiveHover(CCNode* node);
     void setHoverDirty();
     bool hasDirtyNode();
 
